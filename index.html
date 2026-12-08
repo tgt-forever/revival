@@ -1741,6 +1741,56 @@
       render();
     };
 
+    // 필름 탭: 비밀번호 없이 누구나 사용하는 기능이라 admin 전용 가드보다 위에서 wiring해요.
+    var filmPhotoInput = document.getElementById("filmPhotoInput");
+    if (filmPhotoInput) filmPhotoInput.onchange = function () {
+      var nameEl = document.getElementById("filmPhotoName");
+      if (nameEl) nameEl.textContent = (filmPhotoInput.files && filmPhotoInput.files[0]) ? filmPhotoInput.files[0].name : "";
+    };
+    var filmAddBtn = document.getElementById("filmAddBtn");
+    if (filmAddBtn) filmAddBtn.onclick = async function () {
+      var fileInput = document.getElementById("filmPhotoInput");
+      var dateInput = document.getElementById("filmDateInput");
+      var memoInput = document.getElementById("filmMemoInput");
+      var nameEl = document.getElementById("filmPhotoName");
+      var err = document.getElementById("filmErr");
+      err.textContent = "";
+      var file = fileInput.files && fileInput.files[0];
+      if (!file) { err.textContent = "사진을 선택해주세요."; return; }
+      if (!/^image\//.test(file.type)) { err.textContent = "이미지 파일만 올릴 수 있어요."; return; }
+      filmAddBtn.disabled = true;
+      filmAddBtn.textContent = "만드는 중...";
+      try {
+        var imageData = await compressImageFile(file, 900, 0.75);
+        await addDoc(collection(db, "filmRecords"), {
+          date: dateInput.value || toDateKey(new Date()),
+          memo: memoInput.value.trim(),
+          imageData: imageData,
+          createdAt: Date.now()
+        });
+        fileInput.value = ""; memoInput.value = "";
+        if (nameEl) nameEl.textContent = "";
+        dateInput.value = toDateKey(new Date());
+        toast("폴라로이드를 만들었어요");
+      } catch (ex) {
+        err.textContent = ex && ex.message ? ex.message : "사진을 처리하지 못했어요.";
+      } finally {
+        filmAddBtn.disabled = false;
+        filmAddBtn.textContent = "폴라로이드로 만들기";
+      }
+    };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-role="filmdelete"]'), function (el) {
+      el.onclick = async function () {
+        var ok = await confirmDialog("이 필름을 삭제할까요?", "삭제");
+        if (!ok) return;
+        await deleteDoc(doc(db, "filmRecords", el.getAttribute("data-id")));
+        toast("삭제했어요");
+      };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-role="filmview"]'), function (el) {
+      el.onclick = function () { showFilmLightbox(el.getAttribute("data-id")); };
+    });
+
     if (currentTab !== "admin") return;
 
     Array.prototype.forEach.call(document.querySelectorAll('[data-role="adminsubtab"]'), function (btn) {
@@ -2021,55 +2071,6 @@
         await deleteDoc(doc(db, "waitlist", el.getAttribute("data-id")));
         toast("삭제했어요");
       };
-    });
-
-    var filmPhotoInput = document.getElementById("filmPhotoInput");
-    if (filmPhotoInput) filmPhotoInput.onchange = function () {
-      var nameEl = document.getElementById("filmPhotoName");
-      if (nameEl) nameEl.textContent = (filmPhotoInput.files && filmPhotoInput.files[0]) ? filmPhotoInput.files[0].name : "";
-    };
-    var filmAddBtn = document.getElementById("filmAddBtn");
-    if (filmAddBtn) filmAddBtn.onclick = async function () {
-      var fileInput = document.getElementById("filmPhotoInput");
-      var dateInput = document.getElementById("filmDateInput");
-      var memoInput = document.getElementById("filmMemoInput");
-      var nameEl = document.getElementById("filmPhotoName");
-      var err = document.getElementById("filmErr");
-      err.textContent = "";
-      var file = fileInput.files && fileInput.files[0];
-      if (!file) { err.textContent = "사진을 선택해주세요."; return; }
-      if (!/^image\//.test(file.type)) { err.textContent = "이미지 파일만 올릴 수 있어요."; return; }
-      filmAddBtn.disabled = true;
-      filmAddBtn.textContent = "만드는 중...";
-      try {
-        var imageData = await compressImageFile(file, 900, 0.75);
-        await addDoc(collection(db, "filmRecords"), {
-          date: dateInput.value || toDateKey(new Date()),
-          memo: memoInput.value.trim(),
-          imageData: imageData,
-          createdAt: Date.now()
-        });
-        fileInput.value = ""; memoInput.value = "";
-        if (nameEl) nameEl.textContent = "";
-        dateInput.value = toDateKey(new Date());
-        toast("폴라로이드를 만들었어요");
-      } catch (ex) {
-        err.textContent = ex && ex.message ? ex.message : "사진을 처리하지 못했어요.";
-      } finally {
-        filmAddBtn.disabled = false;
-        filmAddBtn.textContent = "폴라로이드로 만들기";
-      }
-    };
-    Array.prototype.forEach.call(document.querySelectorAll('[data-role="filmdelete"]'), function (el) {
-      el.onclick = async function () {
-        var ok = await confirmDialog("이 필름을 삭제할까요?", "삭제");
-        if (!ok) return;
-        await deleteDoc(doc(db, "filmRecords", el.getAttribute("data-id")));
-        toast("삭제했어요");
-      };
-    });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-role="filmview"]'), function (el) {
-      el.onclick = function () { showFilmLightbox(el.getAttribute("data-id")); };
     });
 
     var saveWeeklyMinBtn = document.getElementById("saveWeeklyMinBtn");
