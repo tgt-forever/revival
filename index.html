@@ -1040,7 +1040,10 @@
     });
     var list = Object.keys(byMember).map(function (k) { return byMember[k]; });
     list.forEach(function (p) { p.recent.sort(function (a, b) { return b.date < a.date ? -1 : 1; }); p.recent = p.recent.slice(0, 7); });
-    list.sort(function (a, b) { return (b.wins - b.losses) - (a.wins - a.losses); });
+    list.sort(function (a, b) {
+      if (b.weekCount !== a.weekCount) return b.weekCount - a.weekCount;
+      return (b.wins - b.losses) - (a.wins - a.losses);
+    });
 
     var totalWins = list.reduce(function (s, p) { return s + p.wins; }, 0);
     var totalLosses = list.reduce(function (s, p) { return s + p.losses; }, 0);
@@ -1077,7 +1080,7 @@
 
     return (
       '<div class="panel-head"><div><h2>길드 랭크</h2>' +
-      "<p>" + fmtDateLong(toDateKey(new Date())) + " · " + weekOfMonthLabel(new Date()) + " (월~일 기준)" +
+      "<p>" + fmtDateLong(toDateKey(new Date())) + " · " + weekOfMonthLabel(new Date()) + " (월~일 기준) · 이번 주 참여 횟수가 많은 순으로 정렬돼요." +
       (rankLastChecked ? " · 마지막 체크 시각 : " + rankLastChecked : "") + "</p>" +
       '<div class="rank-legend"><span><i class="sky"></i>이번 주 5회 이상 참여</span><span><i class="gold"></i>이번 주 7회 참여</span></div>' +
       "</div>" +
@@ -1612,6 +1615,7 @@
         "<h3>길드 랭크 탭</h3>" +
         '<p class="hint">길드 랭크 기록이 있는 길드원들의 전적이 보여요.</p>' +
         '<ul class="mini-list">' +
+        "<li>목록은 이번 주(월~일) 길드 랭크 참여 횟수가 많은 사람이 맨 위로 오게 정렬돼요. 참여 횟수가 같으면 전체 승-패 차이가 큰 사람이 위로 와요.</li>" +
         "<li>각 줄에 이번 주(월~일)에 실제로 경기한 날의 승/패만 초록 테두리 \"승\" / 빨강 테두리 \"패\" 도장 모양으로 순서대로 나와요. 경기가 없었던 날은 아무것도 표시되지 않고 그냥 건너뛰어요.</li>" +
         "<li>맨 오른쪽 승률(%)은 이번 주가 아니라 그 길드원의 지금까지 전체 전적을 통틀어 계산돼요.</li>" +
         "<li>맨 끝의 시계 모양 버튼을 누르면 지난주(저번 월~일) 승/패 기록을 따로 볼 수 있어요.</li>" +
