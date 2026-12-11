@@ -1543,11 +1543,11 @@
     var subContent = "";
     if (adminSubTab === "members") {
       subContent = (
-        '<div class="stats" style="margin-bottom:14px">' +
-        statTile(reputeCount, "명성 유저", "") +
-        statTile(guildRankCount, "길랭 유저", "") +
-        statTile(cardExchangeCount + " / 2", "카드교환", "") +
-        statTile(totalMemberCount + " / 42", "총 길드원 (카드교환 포함)", "") +
+        '<div class="stats" style="margin-bottom:14px;grid-template-columns:repeat(4,1fr);gap:6px">' +
+        statTile(totalMemberCount + "/42", "총 인원", "") +
+        statTile(reputeCount, "명유", "") +
+        statTile(guildRankCount, "랭유", "") +
+        statTile(cardExchangeCount + "/2", "카교", "") +
         "</div>" +
 
         '<div class="section">' +
