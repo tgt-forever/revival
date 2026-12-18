@@ -1,0 +1,15 @@
+{
+  "name": "영원히 우리는 함께야",
+  "short_name": "영원",
+  "description": "길드 영원 랭크 · 명성 · 활동 기록장",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFFBEA",
+  "theme_color": "#FFFBEA",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
