@@ -56,6 +56,20 @@
   .topbar-clock {
     font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--ink-faint); white-space: nowrap;
   }
+  .presence-indicator {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 11.5px; color: var(--ink-soft); white-space: nowrap;
+  }
+  .presence-dot {
+    flex: none; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--positive); box-shadow: 0 0 0 0 rgba(47, 174, 131, 0.6);
+    animation: presencePulse 2s infinite;
+  }
+  @keyframes presencePulse {
+    0% { box-shadow: 0 0 0 0 rgba(47, 174, 131, 0.5); }
+    70% { box-shadow: 0 0 0 5px rgba(47, 174, 131, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(47, 174, 131, 0); }
+  }
   .iconbtn {
     flex: none; width: 36px; height: 36px; border-radius: 50%;
     border: 1.5px solid var(--paper-border); background: var(--paper); color: var(--accent);
@@ -361,6 +375,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6"/><circle cx="12" cy="16.3" r="0.9" fill="currentColor" stroke="none"/></svg>
         </button>
       </div>
+      <span class="presence-indicator" id="presenceIndicator"><span class="presence-dot"></span><span id="presenceCount">-</span></span>
       <span class="topbar-clock mono" id="topbarClock">-</span>
     </div>
   </header>
@@ -447,6 +462,9 @@
   var filmRecords = [];
   var isAdmin = false;
   var reportEditMemberId = null;
+  var presenceDocs = [];
+  var presenceId = "p_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  var PRESENCE_ONLINE_WINDOW_MS = 45000; // 최근 45초 이내 체크인한 사람만 "접속 중"으로 집계
 
   try { isAdmin = sessionStorage.getItem("gn_admin") === "1"; } catch (e) {}
 
@@ -1005,6 +1023,7 @@
       dbReady = true;
       dbError = null;
       subscribeAll();
+      startPresence();
       render();
     } catch (e) {
       dbError = "Firebase 연결에 실패했어요: " + (e && e.message ? e.message : String(e));
@@ -1050,6 +1069,48 @@
       filmRecords = qs.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
       render();
     }, function (e) { reportFatal(e.message || String(e)); });
+
+    // 접속자 수 표시는 부가 기능이라, 권한 문제 등으로 실패해도 사이트 전체가 멈추지 않도록
+    // reportFatal을 호출하지 않고 조용히 무시해요.
+    onSnapshot(collection(db, "presence"), function (qs) {
+      presenceDocs = qs.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+      updatePresenceCount();
+    }, function (e) { /* ignore */ });
+  }
+
+  /* ---------------- presence (접속자 수) ---------------- */
+  function startPresence() {
+    function beat() {
+      if (!dbReady || !db) return;
+      try { setDoc(doc(db, "presence", presenceId), { lastSeen: Date.now() }).catch(function () {}); } catch (e) {}
+    }
+    beat();
+    setInterval(beat, 20000);
+    setInterval(updatePresenceCount, 10000);
+    window.addEventListener("beforeunload", function () {
+      if (!dbReady || !db) return;
+      try { deleteDoc(doc(db, "presence", presenceId)); } catch (e) {}
+    });
+  }
+
+  function updatePresenceCount() {
+    var now = Date.now();
+    var count = 0;
+    presenceDocs.forEach(function (p) {
+      var ts = typeof p.lastSeen === "number" ? p.lastSeen : 0;
+      if (now - ts < PRESENCE_ONLINE_WINDOW_MS) count++;
+    });
+    var el = document.getElementById("presenceCount");
+    if (el) el.textContent = count + "명 접속 중";
+    // 오래 방치된(= 탭을 그냥 닫아버린) 접속 기록은 하나둘 지워서 컬렉션이 무한정 쌓이지 않게 해요.
+    if (dbReady && db) {
+      presenceDocs.forEach(function (p) {
+        var ts = typeof p.lastSeen === "number" ? p.lastSeen : 0;
+        if (now - ts > 5 * 60000) {
+          try { deleteDoc(doc(db, "presence", p.id)).catch(function () {}); } catch (e) {}
+        }
+      });
+    }
   }
 
   /* ---------------- nav ---------------- */
