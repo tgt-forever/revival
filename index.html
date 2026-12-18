@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>영원히 우리는 함께야</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M31 6 C22 6 15 13.5 15 23 C15 32.5 22 40 31 40 C24.5 37 20 30.5 20 23 C20 15.5 24.5 9 31 6 Z' fill='%23FBF0C7' stroke='%23B8860B' stroke-width='2.5'/%3E%3C/svg%3E">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="theme-color" content="#FFFBEA">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="영원히 우리는 함께야">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&family=Gaegu:wght@400;700&family=JetBrains+Mono:wght@500&display=swap">
 <style>
   :root {
@@ -360,7 +366,20 @@
 <div id="app">
   <header class="topbar">
     <svg class="crest" viewBox="0 0 48 48" fill="none">
-      <path d="M31 6 C22 6 15 13.5 15 23 C15 32.5 22 40 31 40 C24.5 37 20 30.5 20 23 C20 15.5 24.5 9 31 6 Z" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>
+      <defs>
+        <mask id="crestMoonMask" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48">
+          <rect x="0" y="0" width="48" height="48" fill="black"/>
+          <circle cx="18" cy="24" r="15" fill="white"/>
+          <circle cx="27" cy="20" r="13" fill="black"/>
+        </mask>
+      </defs>
+      <rect x="0" y="0" width="48" height="48" fill="var(--accent)" mask="url(#crestMoonMask)"/>
+      <g transform="translate(31.96,9.96) scale(0.42)">
+        <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" fill="var(--accent)"/>
+      </g>
+      <g transform="translate(36.88,23.88) scale(0.26)">
+        <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" fill="var(--accent)"/>
+      </g>
     </svg>
     <div class="brand">
       <span class="brand-title">영원히 우리는 함께야</span>
@@ -443,6 +462,7 @@
   /* ---------------- state ---------------- */
   var currentTab = "rank";
   var adminSubTab = "members";
+  var memberSearchQuery = "";
   var ADMIN_SUB_TABS = [
     { id: "members", label: "길드원 관리" },
     { id: "rank", label: "길드 랭크 기록" },
@@ -657,6 +677,92 @@
     var diffDays = Math.round((new Date(year, mon, d.getDate()) - firstMonday) / 86400000);
     var week = Math.floor(diffDays / 7) + 1;
     return (mon + 1) + "월 " + week + "주차";
+  }
+
+  /* ---------------- 길드 랭크 승률 추이 ---------------- */
+  function weeklyWinRateHistory(numWeeks) {
+    var today = new Date();
+    var weeks = [];
+    for (var i = numWeeks - 1; i >= 0; i--) {
+      var d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i * 7);
+      weeks.push(weekStartKey(d));
+    }
+    var byWeek = {};
+    weeks.forEach(function (wk) { byWeek[wk] = { wins: 0, losses: 0 }; });
+    rankRecords.forEach(function (r) {
+      if (!r.date) return;
+      var wk = weekStartKey(new Date(r.date + "T00:00:00"));
+      if (!byWeek[wk]) return;
+      if (r.result === "win") byWeek[wk].wins++; else byWeek[wk].losses++;
+    });
+    return weeks.map(function (wk) {
+      var g = byWeek[wk];
+      var total = g.wins + g.losses;
+      return { week: wk, wins: g.wins, losses: g.losses, total: total, rate: total ? Math.round((g.wins / total) * 100) : null };
+    });
+  }
+
+  function winRateTrendChartHtml(history) {
+    var hasAnyData = history.some(function (h) { return h.rate !== null; });
+    if (!hasAnyData) {
+      return emptyState("아직 추이를 그릴 기록이 없어요", "길드 랭크 결과가 몇 주 쌓이면 여기에 승률 변화가 그래프로 나와요.");
+    }
+    var W = 600, H = 170, padL = 30, padR = 14, padT = 16, padB = 28;
+    var innerW = W - padL - padR, innerH = H - padT - padB;
+    var n = history.length;
+    var stepX = n > 1 ? innerW / (n - 1) : 0;
+    function xAt(i) { return padL + stepX * i; }
+    function yAt(rate) { return padT + innerH - (rate / 100) * innerH; }
+
+    // 데이터가 없는 주(기록 0회)는 선을 끊어서, 실제 경기 없었던 구간을 0%처럼 오해하지 않게 해요.
+    var segments = [];
+    var current = [];
+    history.forEach(function (h, i) {
+      if (h.rate === null) {
+        if (current.length) { segments.push(current); current = []; }
+        return;
+      }
+      current.push({ x: xAt(i), y: yAt(h.rate), rate: h.rate, i: i });
+    });
+    if (current.length) segments.push(current);
+
+    var gridLines = [0, 50, 100].map(function (v) {
+      var y = yAt(v);
+      return '<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '" stroke="var(--paper-border)" stroke-width="1"/>' +
+        '<text x="' + (padL - 8) + '" y="' + (y + 4) + '" text-anchor="end" font-size="10" fill="var(--ink-faint)" font-family="JetBrains Mono, monospace">' + v + "</text>";
+    }).join("");
+
+    var paths = segments.map(function (seg) {
+      var d = seg.map(function (p, idx) { return (idx === 0 ? "M" : "L") + p.x.toFixed(1) + " " + p.y.toFixed(1); }).join(" ");
+      return '<path d="' + d + '" fill="none" stroke="var(--positive)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
+    }).join("");
+
+    var lastWithData = null;
+    for (var i2 = history.length - 1; i2 >= 0; i2--) { if (history[i2].rate !== null) { lastWithData = i2; break; } }
+
+    var dots = [];
+    history.forEach(function (h, i) {
+      if (h.rate === null) return;
+      var x = xAt(i), y = yAt(h.rate);
+      var isLast = i === lastWithData;
+      dots.push(
+        '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (isLast ? 5 : 4) + '" fill="var(--paper)" stroke="var(--positive)" stroke-width="2.5">' +
+        "<title>" + fmtDateShort(h.week) + " 주 · " + h.wins + "승 " + h.losses + "패 (승률 " + h.rate + "%)</title>" +
+        "</circle>" +
+        (isLast ? '<text x="' + x.toFixed(1) + '" y="' + (y - 11).toFixed(1) + '" text-anchor="middle" font-size="12" font-weight="700" fill="var(--positive)" font-family="JetBrains Mono, monospace">' + h.rate + "%</text>" : "")
+      );
+    });
+
+    var xLabels = history.map(function (h, i) {
+      if (i % 2 !== 0 && i !== n - 1) return ""; // 라벨 밀집 방지: 한 칸씩 건너 표시 + 마지막 주는 항상 표시
+      return '<text x="' + xAt(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="10" fill="var(--ink-faint)" font-family="JetBrains Mono, monospace">' + fmtDateShort(h.week) + "</text>";
+    }).join("");
+
+    return (
+      '<svg viewBox="0 0 ' + W + " " + H + '" style="width:100%;height:auto;display:block" role="img" aria-label="주간 길드 랭크 승률 추이">' +
+      gridLines + paths + dots.join("") + xLabels +
+      "</svg>"
+    );
   }
 
   /* ---------------- entry notice popup ---------------- */
@@ -994,6 +1100,10 @@
     render();
     connectFirebase();
     if (shouldShowNotice()) showNoticeModal();
+    if ("serviceWorker" in navigator) {
+      // 홈 화면 추가(PWA)용 캐시 등록. 실패해도 사이트 사용에는 지장 없게 조용히 무시해요.
+      navigator.serviceWorker.register("./service-worker.js").catch(function () {});
+    }
   }
 
   function reportFatal(msg) {
@@ -1223,7 +1333,12 @@
       statTile(list.length, "참여 인원", "") +
       statTile(totalWins + "승 " + totalLosses + "패", "전체 전적", "") +
       statTile(winRate + "%", "전체 승률", "positive") +
-      "</div>" + body
+      "</div>" +
+      '<div class="section">' +
+      "<h3>주간 승률 추이</h3><p class=\"hint\">최근 8주간 전체 길드 랭크 승률 변화예요. 점에 마우스를 올리면 그 주 전적이 보여요.</p>" +
+      winRateTrendChartHtml(weeklyWinRateHistory(8)) +
+      "</div>" +
+      body
     );
   }
 
@@ -1510,20 +1625,33 @@
     var memberTableHeadNoWarn = "<thead><tr><th>이름</th><th>명성</th><th>유형</th><th>경고</th><th></th></tr></thead>";
     var memberTableHeadManager = "<thead><tr><th>이름</th><th>유형</th><th></th></tr></thead>";
     var memberTableHeadCardExchange = "<thead><tr><th>닉네임</th><th>본계정</th><th></th></tr></thead>";
-    var reputeMembersList = members.filter(function (m) { return !!m.repute && !m.cardExchange; });
-    var guildRankMembersList = members.filter(function (m) { return !!m.guildRank && !m.cardExchange; });
-    var managerMembersList = members.filter(function (m) { return !!m.manager && !m.cardExchange; });
-    var cardExchangeMembersList = members.filter(function (m) { return !!m.cardExchange; });
-    var unclassifiedMembersList = members.filter(function (m) { return !m.repute && !m.guildRank && !m.manager && !m.cardExchange; });
+    var searchQ = (memberSearchQuery || "").trim().toLowerCase();
+    function matchesSearch(m) {
+      if (!searchQ) return true;
+      if ((m.name || "").toLowerCase().indexOf(searchQ) !== -1) return true;
+      if ((m.mainAccount || "").toLowerCase().indexOf(searchQ) !== -1) return true;
+      return false;
+    }
+    var reputeMembersList = members.filter(function (m) { return !!m.repute && !m.cardExchange && matchesSearch(m); });
+    var guildRankMembersList = members.filter(function (m) { return !!m.guildRank && !m.cardExchange && matchesSearch(m); });
+    var managerMembersList = members.filter(function (m) { return !!m.manager && !m.cardExchange && matchesSearch(m); });
+    var cardExchangeMembersList = members.filter(function (m) { return !!m.cardExchange && matchesSearch(m); });
+    var unclassifiedMembersList = members.filter(function (m) { return !m.repute && !m.guildRank && !m.manager && !m.cardExchange && matchesSearch(m); });
+    function emptyMemberHint(label) {
+      return searchQ
+        ? '<p class="hint">"' + escapeHtml(memberSearchQuery.trim()) + '"와 일치하는 ' + label + "이 없어요.</p>"
+        : '<p class="hint">등록된 ' + label + "이 없어요.</p>";
+    }
     var reputeMemberRows = reputeMembersList.map(memberRowHtml).join("");
     var guildRankMemberRows = guildRankMembersList.map(memberRowHtmlNoWarn).join("");
     var managerMemberRows = managerMembersList.map(memberRowHtmlManager).join("");
     var cardExchangeMemberRows = cardExchangeMembersList.map(memberRowHtmlCardExchange).join("");
     var unclassifiedMemberRows = unclassifiedMembersList.map(memberRowHtml).join("");
+    // 통계 숫자는 검색어와 상관없이 항상 전체 길드원 기준으로 보여줘요.
     var totalMemberCount = members.length;
-    var reputeCount = reputeMembersList.length;
-    var guildRankCount = guildRankMembersList.length;
-    var cardExchangeCount = cardExchangeMembersList.length;
+    var reputeCount = members.filter(function (m) { return !!m.repute && !m.cardExchange; }).length;
+    var guildRankCount = members.filter(function (m) { return !!m.guildRank && !m.cardExchange; }).length;
+    var cardExchangeCount = members.filter(function (m) { return !!m.cardExchange; }).length;
 
     var memberOptions = members.map(function (m) { return '<option value="' + m.id + '">' + escapeHtml(m.name) + "</option>"; }).join("");
     var reportableMembersList = members.slice().sort(function (a, b) { return (a.name || "").localeCompare(b.name || "", "ko"); });
@@ -1604,6 +1732,10 @@
     var subContent = "";
     if (adminSubTab === "members") {
       subContent = (
+        '<div class="row" style="margin-bottom:14px">' +
+        '<input type="text" id="memberSearchInput" placeholder="이름으로 길드원 검색..." value="' + escapeHtml(memberSearchQuery) + '" style="flex:1">' +
+        (memberSearchQuery ? '<button class="btn ghost small" id="memberSearchClearBtn" type="button">지우기</button>' : "") +
+        "</div>" +
         '<div class="stats" style="margin-bottom:14px;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center">' +
         statTile(totalMemberCount + "/42", "총 인원", "") +
         statTile(reputeCount, "명유", "") +
@@ -1649,22 +1781,22 @@
 
         '<div class="section">' +
         "<h3>명성 유저</h3><p class=\"hint\">이름 · 활동 포인트 · 명성은 입력 후 바로 저장돼요. \"경고\" 칸의 활동 · 명성 버튼으로 각각 경고 대상을 지정하세요.</p>" +
-        (reputeMembersList.length ? '<div class="table-wrap"><table>' + memberTableHead + "<tbody>" + reputeMemberRows + "</tbody></table></div>" : '<p class="hint">등록된 명성 유저가 없어요.</p>') +
+        (reputeMembersList.length ? '<div class="table-wrap"><table>' + memberTableHead + "<tbody>" + reputeMemberRows + "</tbody></table></div>" : emptyMemberHint("명성 유저")) +
         "</div>" +
 
         '<div class="section">' +
         "<h3>길랭 유저</h3><p class=\"hint\">이름 · 명성은 입력 후 바로 저장돼요. 길랭 참여 횟수 경고는 자동으로 계산되고(기준은 '설정'에서 확인 · 설정), \"경고\" 칸의 명성 버튼으로 명성 경고 대상은 직접 지정하세요.</p>" +
-        (guildRankMembersList.length ? '<div class="table-wrap"><table>' + memberTableHeadNoWarn + "<tbody>" + guildRankMemberRows + "</tbody></table></div>" : '<p class="hint">등록된 길랭 유저가 없어요.</p>') +
+        (guildRankMembersList.length ? '<div class="table-wrap"><table>' + memberTableHeadNoWarn + "<tbody>" + guildRankMemberRows + "</tbody></table></div>" : emptyMemberHint("길랭 유저")) +
         "</div>" +
 
         '<div class="section">' +
         "<h3>관리자</h3><p class=\"hint\">활동 포인트나 경고 없이 이름과 삭제만 관리해요.</p>" +
-        (managerMembersList.length ? '<div class="table-wrap"><table>' + memberTableHeadManager + "<tbody>" + managerMemberRows + "</tbody></table></div>" : '<p class="hint">등록된 관리자가 없어요.</p>') +
+        (managerMembersList.length ? '<div class="table-wrap"><table>' + memberTableHeadManager + "<tbody>" + managerMemberRows + "</tbody></table></div>" : emptyMemberHint("관리자")) +
         "</div>" +
 
         '<div class="section">' +
         "<h3>카드교환 계정</h3><p class=\"hint\">닉네임과 본계정만 관리해요(최대 2개). 활동 포인트 · 명성 일괄 등록이나 길드 랭크 일괄 등록에서 이 닉네임으로 된 줄이 있으면 자동으로 본계정 길드원 것으로 합산돼요.</p>" +
-        (cardExchangeMembersList.length ? '<div class="table-wrap"><table>' + memberTableHeadCardExchange + "<tbody>" + cardExchangeMemberRows + "</tbody></table></div>" : '<p class="hint">등록된 카드교환 계정이 없어요.</p>') +
+        (cardExchangeMembersList.length ? '<div class="table-wrap"><table>' + memberTableHeadCardExchange + "<tbody>" + cardExchangeMemberRows + "</tbody></table></div>" : emptyMemberHint("카드교환 계정")) +
         "</div>" +
 
         (unclassifiedMembersList.length ? (
@@ -1975,6 +2107,23 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-role="adminsubtab"]'), function (btn) {
       btn.onclick = function () { adminSubTab = btn.getAttribute("data-subtab"); render(); };
     });
+
+    var memberSearchInput = document.getElementById("memberSearchInput");
+    if (memberSearchInput) {
+      memberSearchInput.oninput = function () {
+        var caret = memberSearchInput.selectionStart;
+        memberSearchQuery = memberSearchInput.value;
+        render();
+        // render()가 통째로 다시 그리면서 입력칸이 새로 만들어지니, 포커스와 커서 위치를 다시 잡아줘요.
+        var freshInput = document.getElementById("memberSearchInput");
+        if (freshInput) {
+          freshInput.focus();
+          try { freshInput.setSelectionRange(caret, caret); } catch (e) {}
+        }
+      };
+    }
+    var memberSearchClearBtn = document.getElementById("memberSearchClearBtn");
+    if (memberSearchClearBtn) memberSearchClearBtn.onclick = function () { memberSearchQuery = ""; render(); };
 
     var downloadMemberListBtn = document.getElementById("downloadMemberListBtn");
     if (downloadMemberListBtn) downloadMemberListBtn.onclick = function () { downloadMemberList(); };
