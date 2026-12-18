@@ -1,7 +1,7 @@
 // 길드 사이트를 홈 화면에 앱처럼 추가했을 때, 오프라인이거나 네트워크가 불안정해도
 // 화면 껍데기(이 파일들)만큼은 바로 뜨도록 캐시해두는 용도예요.
 // Firestore 데이터(실제 길드원 정보 등)는 여기서 캐시하지 않고 항상 네트워크로 받아와요.
-const CACHE_NAME = "guildnote-shell-v1";
+const CACHE_NAME = "guildnote-shell-v3";
 const SHELL_FILES = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", function (event) {
